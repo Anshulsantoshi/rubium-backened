@@ -1,15 +1,26 @@
 package rubiumwebsite.com.Controller;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
 import rubiumwebsite.com.Entity.Client;
 import rubiumwebsite.com.Service.ClientService;
-import org.springframework.web.bind.annotation.*;
-import rubiumwebsite.com.Service.EmailService;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-//@CrossOrigin(origins = "https://rubium-frontend-5d763xzt9-sharmavn258-6395s-projects.vercel.app")
-@CrossOrigin(origins = "https://rubiumai.com")
+@CrossOrigin(origins = {
+        "https://rubiumai.com",
+        "https://www.rubiumai.com",
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:4174"
+})
 @RestController
 @RequestMapping
 @RequiredArgsConstructor
@@ -17,31 +28,33 @@ public class ClientController {
 
     private final ClientService clientService;
 
+    @PostMapping("/submit")
+    public ResponseEntity<?> submit(
+            @Valid @RequestBody Client client,
+            @RequestHeader(value = "X-Honeypot", required = false) String honeypotHeader
+    ) {
+        if (honeypotHeader != null && !honeypotHeader.isBlank()) {
+            return ResponseEntity.ok(Map.of("status", "accepted"));
+        }
+        if (Boolean.FALSE.equals(client.getConsent())) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("message", "Consent is required before submitting an enquiry.")
+            );
+        }
 
-
-@PostMapping("/submit")
-public ResponseEntity<?> submit(@Valid @RequestBody Client client) {
-    try {
         Client savedClient = clientService.saveContact(client);
         return ResponseEntity.ok(savedClient);
-    } catch (Exception e) {
-        e.printStackTrace();
-        return ResponseEntity.status(500).body(e.getMessage());
     }
-}}
-//
-//    @GetMapping("/all")
-//    public ResponseEntity<List<Client>> getAllClient() {
-//        return ResponseEntity.ok(contactService.getAllContacts());
-//    }
-//
-//    @GetMapping("/{id}")
-//    public ResponseEntity<Client> getClient(@PathVariable String id) {
-//        return ResponseEntity.ok(contactService.getContactById(id));
-//    }
-//
-//    @DeleteMapping("/{id}")
-//    public ResponseEntity<String> deleteClient(@PathVariable String id) {
-//        contactService.deleteClient(id);
-//        return ResponseEntity.ok("Contact deleted successfully");
-//    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        for (FieldError err : ex.getBindingResult().getFieldErrors()) {
+            fieldErrors.putIfAbsent(err.getField(), err.getDefaultMessage());
+        }
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                "message", "Please review the highlighted fields.",
+                "errors", fieldErrors
+        ));
+    }
+}

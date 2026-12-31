@@ -12,4 +12,6 @@ public class RubiumWebsiteApplication {
         SpringApplication.run(RubiumWebsiteApplication.class, args);
     }
 
+    
+
 }
